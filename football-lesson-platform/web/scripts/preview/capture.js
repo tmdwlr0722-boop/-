@@ -1,0 +1,117 @@
+// 실행 중인 킥업(포트 3200)을 돌아다니며 화면을 수집해, 해시로 이동하는 단일 미리보기 HTML을 만든다.
+const { chromium, devices } = require('playwright');
+const fs = require('fs');
+const B = 'http://localhost:3200';
+const OUT = process.argv[2];
+
+(async () => {
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ ...devices['iPhone 13'] });
+  const p = await ctx.newPage();
+  const pages = []; // {key, path, html, form}
+  const css = new Map();
+
+  async function grab(key, form) {
+    await p.waitForLoadState('networkidle');
+    const data = await p.evaluate(() => {
+      document.querySelectorAll('script, nextjs-portal, next-route-announcer, template, link[rel=preload]').forEach((e) => e.remove());
+      return {
+        html: document.body.innerHTML,
+        bodyClass: document.body.className,
+        sheets: [...document.querySelectorAll('link[rel=stylesheet]')].map((l) => l.href),
+        styles: [...document.querySelectorAll('style')].map((s) => s.textContent),
+      };
+    });
+    for (const h of data.sheets) if (!css.has(h)) css.set(h, await (await p.request.get(h)).text());
+    data.styles.forEach((s, i) => css.set(`inline-${key}-${i}`, s));
+    pages.push({ key, path: new URL(p.url()).pathname, html: data.html, bodyClass: data.bodyClass, form });
+    console.log('captured', key, p.url());
+  }
+  const go = async (path, key, form) => { await p.goto(B + path); await grab(key, form); };
+
+  // 로그아웃 상태: 로그인·회원가입
+  await go('/login', 'login', 'my');
+  await go('/signup', 'signup', 'students');
+
+  // 학부모로 로그인
+  await p.goto(B + '/login');
+  await p.fill('input[name=email]', 'parent@kickup.kr');
+  await p.fill('input[name=password]', 'kickup1234');
+  await p.click('button:has-text("로그인")');
+  await p.waitForURL((u) => !u.pathname.startsWith('/login'));
+
+  await go('/', 'home');
+  await go('/coaches', 'coaches');
+  const coachIds = await p.$$eval('a[href^="/coaches/c"]', (as) => [...new Set(as.map((a) => a.getAttribute('href').split('/')[2]))]);
+  const productIds = [];
+  for (const [i, id] of coachIds.entries()) {
+    await go(`/coaches/${id}`, `coach-${i + 1}`);
+    for (const h of await p.$$eval('a[href^="/book/"]', (as) => as.map((a) => a.getAttribute('href').split('/')[2]))) productIds.push(h);
+  }
+  await go('/become-coach', 'become-coach');
+  await go('/refund-policy', 'refund-policy');
+  await go('/terms', 'terms');
+
+  // 상품별 예약 → 결제 → 완료
+  for (const [i, pid] of productIds.entries()) {
+    const n = i + 1;
+    await go(`/book/${pid}`, `book-${n}`, `checkout-${n}`);
+    await p.locator('label:has(input[name=slotId])').nth(i % 3).click();
+    await p.check('input[name=agree]');
+    await p.click('button:has-text("결제하기")');
+    await p.waitForURL(/\/checkout\/c/);
+    await grab(`checkout-${n}`, `done-${n}`);
+    await p.click('button:has-text("테스트 결제하기")');
+    await p.waitForURL(/\/checkout\/done/);
+    await grab(`done-${n}`);
+  }
+
+  // 문의 1건 작성
+  await p.goto(B + '/my/inquiries');
+  await p.selectOption('select[name=category]', 'BOOKING');
+  await p.fill('input[name=title]', '우천 시 레슨은 어떻게 되나요?');
+  await p.fill('textarea[name=body]', '토요일 오전 레슨인데 비 예보가 있어서요. 일정 변경이 가능한지 궁금합니다.');
+  await p.click('button:has-text("문의하기")');
+  await p.waitForURL(/inquiries/);
+
+  await go('/my', 'my');
+  const passIds = await p.$$eval('a[href^="/my/passes/"]', (as) => as.map((a) => a.getAttribute('href').split('/')[3]));
+  for (const [i, id] of passIds.entries()) await go(`/my/passes/${id}`, `pass-${i + 1}`);
+  await go('/my/students', 'students');
+  await go('/my/inquiries', 'inquiries');
+  await browser.close();
+
+  // 경로 → 화면 이름
+  const map = (path) => {
+    const s = path.split('?')[0].split('#')[0];
+    const parts = s.split('/').filter(Boolean);
+    if (s === '/') return 'home';
+    if (s === '/coaches') return 'coaches';
+    if (parts[0] === 'coaches' && coachIds.includes(parts[1])) return `coach-${coachIds.indexOf(parts[1]) + 1}`;
+    if (parts[0] === 'book' && productIds.includes(parts[1])) return `book-${productIds.indexOf(parts[1]) + 1}`;
+    if (parts[0] === 'my' && parts[1] === 'passes' && passIds.includes(parts[2])) return `pass-${passIds.indexOf(parts[2]) + 1}`;
+    if (s === '/my') return 'my';
+    if (s === '/my/students') return 'students';
+    if (s === '/my/inquiries') return 'inquiries';
+    if (['/login', '/signup', '/become-coach', '/refund-policy', '/terms'].includes(s)) return s.slice(1);
+    if (s === '/coach' || s.startsWith('/coach/')) return 'coach-center';
+    if (s === '/admin' || s.startsWith('/admin/')) return 'admin-soon';
+    return 'soon';
+  };
+
+  let sections = '';
+  for (const pg of pages) {
+    let h = pg.html
+      .replace(/href="(\/[^"]*)"/g, (_, path) => `href="#${map(path.replace(/&amp;/g, '&'))}"`)
+      .replace(/<form([^>]*)>/g, (_, attrs) => {
+        const isLogout = /로그아웃/.test(''); // placeholder
+        return `<form${attrs.replace(/\saction="[^"]*"/g, '').replace(/\smethod="[^"]*"/g, '').replace(/\senctype="[^"]*"/g, '')} data-next="${pg.form ?? ''}">`;
+      });
+    sections += `<section data-view="${pg.key}" hidden>${h}</section>\n`;
+  }
+  const allCss = [...css.values()].join('\n');
+  fs.writeFileSync(OUT + '/sections.html', sections);
+  fs.writeFileSync(OUT + '/app.css', allCss);
+  fs.writeFileSync(OUT + '/meta.json', JSON.stringify({ bodyClass: pages[0].bodyClass, keys: pages.map((x) => x.key) }));
+  console.log('pages', pages.length, 'css bytes', allCss.length, 'html bytes', sections.length);
+})().catch((e) => { console.error(e); process.exit(1); });

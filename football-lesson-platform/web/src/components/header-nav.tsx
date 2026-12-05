@@ -4,9 +4,9 @@ import { logoutAction } from "@/app/actions/auth";
 
 export async function HeaderNav() {
   const u = await getCurrentUser();
-  const link = "rounded-lg px-2 py-1 text-sm text-slate-600 hover:bg-slate-100";
+  const link = "rounded-lg px-2 py-1 text-[13px] text-slate-600 hover:bg-slate-100 sm:text-sm";
   return (
-    <nav className="flex items-center gap-1">
+    <nav className="-mr-2 flex items-center gap-0.5 overflow-x-auto whitespace-nowrap">
       <Link href="/coaches" className={link}>코치 찾기</Link>
       {u ? (
         <>
