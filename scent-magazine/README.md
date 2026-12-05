@@ -9,6 +9,9 @@
 | [docs/03_content_plan.md](docs/03_content_plan.md) | 런칭 3개 + 4주 캘린더, 업로드 전 체크리스트 |
 | [captions/launch_captions.md](captions/launch_captions.md) | 런칭 게시물 캡션·해시태그·대체 텍스트 |
 | [docs/04_upload_guide.md](docs/04_upload_guide.md) | 계정 개설 → 업로드 순서 |
+| [docs/05_figma_design.md](docs/05_figma_design.md) | Figma 사진 매거진 디자인 시스템 |
+| [docs/06_yearend_plan.md](docs/06_yearend_plan.md) | **12월 연말호** 키워드 전략·캘린더 |
+| [captions/yearend_captions.md](captions/yearend_captions.md) | 연말호 캡션·해시태그 |
 
 ## 결과물
 - `output/profile.png` — 프로필 이미지 (1080×1080)
