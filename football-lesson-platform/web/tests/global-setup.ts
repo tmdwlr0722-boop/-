@@ -7,8 +7,9 @@ export default function setup() {
   const testDb = fileURLToPath(new URL("../prisma/test.db", import.meta.url));
   rmSync(testDb, { force: true });
   rmSync(testDb + "-journal", { force: true });
-  execSync("npx prisma db push --skip-generate", {
-    env: { ...process.env, DATABASE_URL: "file:./test.db" },
+  const env = { ...process.env, DATABASE_URL: "file:../test.db" };
+  execSync("node scripts/prepare-db.mjs && npx prisma db push --skip-generate --schema prisma/generated/schema.prisma", {
+    env,
     stdio: "ignore",
   });
 }

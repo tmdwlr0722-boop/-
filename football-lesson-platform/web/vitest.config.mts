@@ -7,6 +7,6 @@ export default defineConfig({
     include: ["tests/**/*.test.ts"],
     fileParallelism: false,
     globalSetup: ["tests/global-setup.ts"],
-    env: { DATABASE_URL: "file:./test.db", NODE_ENV: "test" },
+    env: { DATABASE_URL: "file:../test.db", NODE_ENV: "test" },
   },
 });

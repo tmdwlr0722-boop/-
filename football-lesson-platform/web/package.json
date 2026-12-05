@@ -4,12 +4,15 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "node scripts/prepare-db.mjs && prisma generate --schema prisma/generated/schema.prisma && prisma db push --schema prisma/generated/schema.prisma --skip-generate && tsx prisma/seed.ts && next build",
     "start": "next start",
     "lint": "eslint",
-    "db:push": "prisma db push",
+    "db:push": "node scripts/prepare-db.mjs && prisma db push --schema prisma/generated/schema.prisma",
     "db:seed": "tsx prisma/seed.ts",
-    "test": "vitest run"
+    "test": "vitest run",
+    "prisma:prepare": "node scripts/prepare-db.mjs && prisma generate --schema prisma/generated/schema.prisma",
+    "setup": "npm run db:push && npm run db:seed",
+    "postinstall": "node scripts/prepare-db.mjs && prisma generate --schema prisma/generated/schema.prisma"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
