@@ -25,15 +25,15 @@ export default async function CoachesPage({ searchParams }: { searchParams: SP }
       <PageTitle sub="청주 지역 선수 출신 코치">코치 찾기</PageTitle>
       <div className="mb-5 space-y-2">
         <div className="flex flex-wrap gap-2">
-          <Link href={href({ region: undefined })} className={chip(!f.region)}>전체 지역</Link>
-          {REGIONS.map((r) => <Link key={r} href={href({ region: r })} className={chip(f.region === r)}>{r}</Link>)}
+          <Link href={href({ region: undefined })} data-dim="region" data-val="" className={chip(!f.region)}>전체 지역</Link>
+          {REGIONS.map((r) => <Link key={r} href={href({ region: r })} data-dim="region" data-val={r} className={chip(f.region === r)}>{r}</Link>)}
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link href={href({ age: undefined })} className={chip(!f.age)}>전 연령</Link>
-          {Object.entries(AGE_GROUPS).map(([k, v]) => <Link key={k} href={href({ age: k })} className={chip(f.age === k)}>{v}</Link>)}
+          <Link href={href({ age: undefined })} data-dim="age" data-val="" className={chip(!f.age)}>전 연령</Link>
+          {Object.entries(AGE_GROUPS).map(([k, v]) => <Link key={k} href={href({ age: k })} data-dim="age" data-val={k} className={chip(f.age === k)}>{v}</Link>)}
           <span className="mx-1 text-slate-300">|</span>
-          <Link href={href({ level: undefined })} className={chip(!f.level)}>모든 경력</Link>
-          {["PRO", "UNIV"].map((k) => <Link key={k} href={href({ level: k })} className={chip(f.level === k)}>{LEVELS[k]}</Link>)}
+          <Link href={href({ level: undefined })} data-dim="level" data-val="" className={chip(!f.level)}>모든 경력</Link>
+          {["PRO", "UNIV"].map((k) => <Link key={k} href={href({ level: k })} data-dim="level" data-val={k} className={chip(f.level === k)}>{LEVELS[k]}</Link>)}
         </div>
       </div>
       {coaches.length ? <div className="grid gap-3 sm:grid-cols-2">{coaches.map((c) => <CoachCard key={c.id} c={c} />)}</div> : <Empty>조건에 맞는 코치가 없습니다.</Empty>}

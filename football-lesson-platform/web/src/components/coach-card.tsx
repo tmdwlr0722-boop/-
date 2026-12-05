@@ -9,6 +9,7 @@ type Coach = {
   topLevel: string;
   position: string;
   regions: string;
+  ageGroups: string;
   user: { name: string };
   careers: { team: string; verified: boolean }[];
   products: { price: number; sessionsCount: number }[];
@@ -17,7 +18,7 @@ type Coach = {
 export function CoachCard({ c }: { c: Coach }) {
   const minUnit = Math.min(...c.products.map((p) => Math.floor(p.price / p.sessionsCount)));
   return (
-    <Link href={`/coaches/${c.id}`} className="block rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-brand-500 hover:shadow">
+    <Link href={`/coaches/${c.id}`} data-regions={c.regions} data-ages={c.ageGroups} data-level={c.topLevel} className="block rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-brand-500 hover:shadow">
       <div className="flex items-start gap-4">
         <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xl font-black text-brand-700">{c.user.name.slice(0, 1)}</div>
         <div className="min-w-0 flex-1">

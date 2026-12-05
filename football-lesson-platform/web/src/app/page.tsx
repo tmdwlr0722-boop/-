@@ -24,7 +24,7 @@ export default async function Home() {
         <h2 className="mb-3 text-lg font-bold">지역으로 찾기</h2>
         <div className="flex flex-wrap gap-2">
           {REGIONS.map((r) => (
-            <Link key={r} href={`/coaches?region=${encodeURIComponent(r)}`} className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm hover:border-brand-500">
+            <Link key={r} href={`/coaches?region=${encodeURIComponent(r)}`} data-dim="region" data-val={r} className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm hover:border-brand-500">
               청주 {r}
             </Link>
           ))}

@@ -1,7 +1,7 @@
 const fs = require('fs');
 const D = process.argv[2];
 const sections = fs.readFileSync(D + '/sections.html', 'utf8');
-const css = fs.readFileSync(D + '/app.css', 'utf8');
+const css = fs.readFileSync(D + '/app.css', 'utf8').replace(/@font-face\s*\{[^}]*__nextjs_font[^}]*\}/g, '');
 const meta = JSON.parse(fs.readFileSync(D + '/meta.json', 'utf8'));
 
 const soon = (key, title, items) => `<section data-view="${key}" hidden>
@@ -48,7 +48,53 @@ ${soon('soon', '준비 중인 화면', ['곧 추가됩니다.'])}
     for (const v of views) v.hidden = v.dataset.view !== key;
     window.scrollTo(0, 0);
   };
-  window.addEventListener('hashchange', show);
+  // 코치 목록 필터 (지역·연령·경력) — 미리보기에서는 브라우저에서 바로 거른다
+  const filter = { region: '', age: '', level: '' };
+  let chipClicked = false;
+  const coachesView = document.querySelector('section[data-view="coaches"]');
+  const chips = coachesView ? [...coachesView.querySelectorAll('a[data-dim]')] : [];
+  const activeCls = chips.find((c) => c.dataset.val === '')?.className ?? '';
+  const inactiveCls = chips.find((c) => c.dataset.val !== '')?.className ?? '';
+  let emptyEl = null;
+  const applyFilter = () => {
+    if (!coachesView) return;
+    for (const c of chips) c.className = filter[c.dataset.dim] === c.dataset.val ? activeCls : inactiveCls;
+    const cards = [...coachesView.querySelectorAll('a[data-regions]')];
+    let shown = 0;
+    for (const a of cards) {
+      const ok = (!filter.region || a.dataset.regions.split(',').includes(filter.region))
+        && (!filter.age || a.dataset.ages.split(',').includes(filter.age))
+        && (!filter.level || a.dataset.level === filter.level);
+      a.hidden = !ok;
+      if (ok) shown++;
+    }
+    const grid = cards[0]?.parentElement;
+    if (grid) {
+      if (!emptyEl) {
+        emptyEl = document.createElement('p');
+        emptyEl.className = 'rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-400';
+        emptyEl.textContent = '조건에 맞는 코치가 없습니다.';
+        grid.after(emptyEl);
+      }
+      emptyEl.hidden = shown > 0;
+    }
+  };
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a[data-dim]');
+    if (!a) return;
+    if (!a.closest('section[data-view="coaches"]')) { filter.region = ''; filter.age = ''; filter.level = ''; }
+    filter[a.dataset.dim] = a.dataset.val;
+    chipClicked = true;
+    if (location.hash === '#coaches') { applyFilter(); e.preventDefault(); }
+  });
+  window.addEventListener('hashchange', () => {
+    if (location.hash === '#coaches') {
+      if (!chipClicked) { filter.region = ''; filter.age = ''; filter.level = ''; }
+      applyFilter();
+    }
+    chipClicked = false;
+    show();
+  });
   document.addEventListener('submit', (e) => {
     e.preventDefault();
     const f = e.target;
