@@ -1,0 +1,313 @@
+// 킥업 데이터 모델
+// 개발: SQLite / 운영: provider를 "postgresql"로 바꾸고 DATABASE_URL만 교체
+// 상태값은 DB 호환성을 위해 문자열로 저장하고, 허용 값은 src/lib/constants.ts 에서 관리한다.
+// 모든 시각은 UTC 로 저장하고 화면에서 KST(Asia/Seoul)로 표시한다.
+// 모든 금액은 원(KRW) 정수.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  phone        String
+  roles        String   @default("member") // 콤마 구분: member,coach,admin
+  utmSource    String?
+  utmCampaign  String?
+  createdAt    DateTime @default(now())
+
+  sessions      Session[]
+  students      Student[]
+  coachProfile  CoachProfile?
+  orders        Order[]
+  tickets       Ticket[]
+  ticketReplies TicketMessage[]
+}
+
+model Session {
+  id        String   @id // 랜덤 토큰의 SHA-256 해시
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+/// 실제 레슨을 받는 사람 (본인 또는 자녀). 결제자(User)와 분리.
+model Student {
+  id         String    @id @default(cuid())
+  guardianId String
+  guardian   User      @relation(fields: [guardianId], references: [id], onDelete: Cascade)
+  name       String
+  birthYear  Int
+  notes      String?
+  createdAt  DateTime  @default(now())
+  passes     Pass[]
+  bookings   Booking[]
+}
+
+model CoachProfile {
+  id            String    @id @default(cuid())
+  userId        String    @unique
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status        String    @default("PENDING") // PENDING | APPROVED | REJECTED | SUSPENDED
+  reviewNote    String?
+  headline      String // 한 줄 소개 (예: "前 K리그2 미드필더, 유소년 기본기 전문")
+  intro         String
+  topLevel      String // PRO | UNIV | HIGH
+  position      String
+  regions       String // 콤마 구분 (청주 구 단위)
+  ageGroups     String // 콤마 구분: KIDS,TEEN,ADULT
+  videoUrl      String?
+  bankName      String?
+  bankAccount   String? // 운영 전환 시 암호화 필수
+  bankHolder    String?
+  taxType       String    @default("INDIVIDUAL") // INDIVIDUAL(3.3% 원천징수) | BUSINESS
+  feeRate       Float? // null 이면 전체 기본 수수료율 사용
+  penaltyCount  Int       @default(0)
+  checkConsent  Boolean   @default(false) // 성범죄·아동학대 경력 조회 동의
+  createdAt     DateTime  @default(now())
+  approvedAt    DateTime?
+
+  careers      Career[]
+  products     Product[]
+  rules        AvailabilityRule[]
+  slots        TimeSlot[]
+  settlements  Settlement[]
+}
+
+model Career {
+  id        String       @id @default(cuid())
+  coachId   String
+  coach     CoachProfile @relation(fields: [coachId], references: [id], onDelete: Cascade)
+  team      String
+  level     String // PRO | UNIV | HIGH | YOUTH
+  startYear Int
+  endYear   Int?
+  proofUrl  String?
+  verified  Boolean      @default(false)
+}
+
+/// 레슨 상품. 가격은 코치가 자율 결정.
+model Product {
+  id            String       @id @default(cuid())
+  coachId       String
+  coach         CoachProfile @relation(fields: [coachId], references: [id], onDelete: Cascade)
+  title         String
+  kind          String // PRIVATE(1:1) | GROUP(소그룹)
+  durationMin   Int
+  sessionsCount Int // 1 = 1회권, 4 = 4회권 ...
+  price         Int // 수강권 전체 가격
+  maxPeople     Int          @default(1)
+  validDays     Int // 수강권 유효기간(일)
+  location      String
+  active        Boolean      @default(true)
+  createdAt     DateTime     @default(now())
+  orders        Order[]
+}
+
+/// 반복 가능 시간 규칙 (KST 기준 요일·시각)
+model AvailabilityRule {
+  id        String       @id @default(cuid())
+  coachId   String
+  coach     CoachProfile @relation(fields: [coachId], references: [id], onDelete: Cascade)
+  weekday   Int // 0=일 ... 6=토 (KST)
+  startTime String // "18:00"
+  endTime   String // "21:00"
+  slotMin   Int          @default(60)
+  capacity  Int          @default(1)
+  location  String
+}
+
+/// 규칙으로부터 생성된 실제 예약 가능 슬롯
+model TimeSlot {
+  id          String       @id @default(cuid())
+  coachId     String
+  coach       CoachProfile @relation(fields: [coachId], references: [id], onDelete: Cascade)
+  startAt     DateTime
+  endAt       DateTime
+  capacity    Int          @default(1)
+  bookedCount Int          @default(0) // HELD + CONFIRMED 예약 수
+  blocked     Boolean      @default(false)
+  location    String
+  bookings    Booking[]
+
+  @@unique([coachId, startAt])
+  @@index([startAt])
+}
+
+model Order {
+  id             String    @id @default(cuid())
+  userId         String
+  user           User      @relation(fields: [userId], references: [id])
+  productId      String
+  product        Product   @relation(fields: [productId], references: [id])
+  studentId      String
+  amount         Int
+  unitPrice      Int // 회당 실결제 단가 (환불·정산 기준)
+  sessionsCount  Int
+  feeRate        Float // 주문 시점 수수료율 스냅샷
+  status         String    @default("PENDING") // PENDING | PAID | CANCELLED | REFUNDED | PARTIALLY_REFUNDED
+  policyAgreedAt DateTime?
+  utmSource      String?
+  utmCampaign    String?
+  createdAt      DateTime  @default(now())
+  paidAt         DateTime?
+
+  payment  Payment?
+  pass     Pass?
+  bookings Booking[] // 첫 회차 HELD 예약
+}
+
+model Payment {
+  id          String   @id @default(cuid())
+  orderId     String   @unique
+  order       Order    @relation(fields: [orderId], references: [id])
+  provider    String // MOCK | TOSS
+  providerKey String // 토스 paymentKey 등
+  method      String?
+  amount      Int
+  approvedAt  DateTime
+  raw         String? // 원본 응답 JSON
+  refunds     Refund[]
+}
+
+/// 수강권 (1회권도 1회짜리 수강권으로 취급)
+model Pass {
+  id        String    @id @default(cuid())
+  orderId   String    @unique
+  order     Order     @relation(fields: [orderId], references: [id])
+  studentId String
+  student   Student   @relation(fields: [studentId], references: [id])
+  total     Int
+  remaining Int // 아직 예약에 배정되지 않은 회차
+  expiresAt DateTime
+  status    String    @default("ACTIVE") // ACTIVE | REFUNDED | EXPIRED
+  createdAt DateTime  @default(now())
+  bookings  Booking[]
+}
+
+model Booking {
+  id           String    @id @default(cuid())
+  slotId       String
+  slot         TimeSlot  @relation(fields: [slotId], references: [id])
+  studentId    String
+  student      Student   @relation(fields: [studentId], references: [id])
+  passId       String?
+  pass         Pass?     @relation(fields: [passId], references: [id])
+  orderId      String? // 결제 대기(HELD) 중 연결된 주문
+  order        Order?    @relation(fields: [orderId], references: [id])
+  // HELD | CONFIRMED | CANCELLED(무료취소) | LATE_CANCELLED(당일취소, 차감)
+  // | COMPLETED | NO_SHOW | COACH_CANCELLED | EXPIRED
+  status       String    @default("HELD")
+  holdExpiresAt DateTime?
+  cancelledBy  String? // MEMBER | COACH | ADMIN
+  cancelReason String?
+  disputed     Boolean   @default(false)
+  feedback     String?
+  checkedAt    DateTime?
+  reminded     Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+  settlementItem SettlementItem?
+
+  @@index([status])
+}
+
+model Refund {
+  id          String   @id @default(cuid())
+  paymentId   String
+  payment     Payment  @relation(fields: [paymentId], references: [id])
+  amount      Int
+  penalty     Int      @default(0) // 공제한 위약금 (코치 정산 대상)
+  reason      String
+  rule        String // 적용된 규정 코드
+  processedBy String
+  createdAt   DateTime @default(now())
+  settlementItem SettlementItem?
+}
+
+model Settlement {
+  id          String           @id @default(cuid())
+  coachId     String
+  coach       CoachProfile     @relation(fields: [coachId], references: [id])
+  periodStart DateTime
+  periodEnd   DateTime
+  gross       Int
+  fee         Int
+  withholding Int
+  net         Int
+  status      String           @default("DRAFT") // DRAFT | PAID
+  paidAt      DateTime?
+  payoutRef   String?
+  createdAt   DateTime         @default(now())
+  items       SettlementItem[]
+}
+
+model SettlementItem {
+  id           String     @id @default(cuid())
+  settlementId String
+  settlement   Settlement @relation(fields: [settlementId], references: [id], onDelete: Cascade)
+  kind         String // LESSON | PENALTY
+  bookingId    String?    @unique
+  booking      Booking?   @relation(fields: [bookingId], references: [id])
+  refundId     String?    @unique
+  refund       Refund?    @relation(fields: [refundId], references: [id])
+  gross        Int
+  fee          Int
+}
+
+model Ticket {
+  id        String          @id @default(cuid())
+  userId    String
+  user      User            @relation(fields: [userId], references: [id])
+  category  String // BOOKING | REFUND | NO_SHOW | COACH_REPORT | PAYMENT | SETTLEMENT | DISPUTE | ETC
+  title     String
+  bookingId String?
+  status    String          @default("OPEN") // OPEN | ANSWERED | CLOSED
+  createdAt DateTime        @default(now())
+  messages  TicketMessage[]
+}
+
+model TicketMessage {
+  id        String   @id @default(cuid())
+  ticketId  String
+  ticket    Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id])
+  body      String
+  createdAt DateTime @default(now())
+}
+
+/// 알림 발송 기록 (MVP: 콘솔/DB, 이후 카카오 알림톡 연동)
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  template  String
+  message   String
+  channel   String   @default("LOG")
+  createdAt DateTime @default(now())
+}
+
+model Setting {
+  key   String @id
+  value String
+}
+
+/// 관리자·돈 관련 조작 기록
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String
+  action    String
+  target    String
+  detail    String?
+  createdAt DateTime @default(now())
+}

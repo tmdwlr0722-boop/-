@@ -1,0 +1,15 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand-50: #effef4;
+  --color-brand-100: #d9fbe6;
+  --color-brand-500: #16b35a;
+  --color-brand-600: #0e9447;
+  --color-brand-700: #0f743b;
+  --color-ink: #0f172a;
+  --font-sans: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+}
+
+body {
+  @apply bg-slate-50 text-ink antialiased;
+}
