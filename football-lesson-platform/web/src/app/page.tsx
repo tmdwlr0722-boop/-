@@ -4,10 +4,12 @@ import { CoachCard } from "@/components/coach-card";
 import { LinkButton, Empty } from "@/components/ui";
 import { REGIONS } from "@/lib/constants";
 
-export default async function Home() {
+export default async function Home({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const sp = await searchParams;
   const coaches = (await listCoaches()).slice(0, 4);
   return (
     <div className="space-y-10">
+      {sp.denied && <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">접근 권한이 없는 페이지입니다.</p>}
       <section className="rounded-3xl bg-gradient-to-br from-brand-600 to-brand-700 px-6 py-10 text-white">
         <p className="text-sm font-semibold text-brand-100">청주 축구 개인레슨</p>
         <h1 className="mt-2 text-3xl font-black leading-tight sm:text-4xl">

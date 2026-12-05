@@ -39,11 +39,11 @@ export async function reviewCoachAction(fd: FormData) {
 export async function setFeeRateAction(fd: FormData) {
   const a = await admin("/admin/settings");
   await attempt("/admin/settings", async () => {
-    const pct = Number(str(fd, "pct", { label: "수수료율" }));
-    if (!(pct >= 0 && pct <= 50)) throw new UserError("수수료율은 0~50% 사이로 입력해 주세요.");
     const coachId = str(fd, "coachId", { required: false });
+    const clear = !!coachId && fd.get("clear") === "on";
+    const pct = clear ? 0 : Number(str(fd, "pct", { label: "수수료율" }));
+    if (!(pct >= 0 && pct <= 50)) throw new UserError("수수료율은 0~50% 사이로 입력해 주세요.");
     if (coachId) {
-      const clear = fd.get("clear") === "on";
       await db.coachProfile.update({ where: { id: coachId }, data: { feeRate: clear ? null : pct / 100 } });
       await audit(a.id, "COACH_FEE_RATE", coachId, { pct: clear ? null : pct });
     } else {

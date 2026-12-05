@@ -19,7 +19,11 @@ const html = `<!DOCTYPE html>
 :root{color-scheme:light}
 ${css}
 section[data-view][hidden]{display:none!important}
-.kp-pill{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:50;background:#0f172a;color:#fff;font:600 13px/1.2 Pretendard,system-ui,sans-serif;padding:9px 14px;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,.2);white-space:nowrap}
+.kp-pill{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:50;display:flex;align-items:center;gap:4px;background:#0f172a;color:#cbd5e1;font:600 13px/1.2 Pretendard,system-ui,sans-serif;padding:5px 5px 5px 14px;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,.25);white-space:nowrap}
+.kp-pill span{margin-right:4px;font-weight:500;font-size:12px}
+.kp-pill a{color:#fff;text-decoration:none;padding:8px 12px;border-radius:999px}
+.kp-pill a.on{background:#16b35a}
+body{padding-bottom:64px}
 .kp-toast{position:fixed;left:50%;bottom:62px;transform:translateX(-50%);z-index:51;background:#0e9447;color:#fff;font:500 14px/1.4 Pretendard,system-ui,sans-serif;padding:10px 16px;border-radius:12px;max-width:min(92vw,420px);text-align:center;opacity:0;transition:opacity .2s;pointer-events:none}
 .kp-toast.on{opacity:1}
 .kp-soon{max-width:640px;margin:0 auto;padding:40px 20px 120px;font-family:Pretendard,system-ui,sans-serif;color:#0f172a}
@@ -30,10 +34,8 @@ section[data-view][hidden]{display:none!important}
 </head>
 <body class="${meta.bodyClass}">
 ${sections}
-${soon('coach-center', '코치센터', ['오늘·이번 주 레슨, 출석 체크와 피드백 작성', '가능 시간(요일·시간) 등록과 휴무 설정', '레슨 상품·가격 관리 (가격은 코치가 직접 결정)', '정산 내역과 명세서'])}
-${soon('admin-soon', '관리자 화면', ['코치 지원서 심사·승인', '예약 현황, 노쇼·이의제기 처리', '환불 신청 처리 (규정 자동 계산)', '주간 정산서 생성과 지급 처리', '1:1 문의 답변, 수수료율 설정'])}
 ${soon('soon', '준비 중인 화면', ['곧 추가됩니다.'])}
-<div class="kp-pill">미리보기 · 입력한 내용은 저장되지 않아요</div>
+<nav class="kp-pill" aria-label="보기 전환"><span>미리보기 · 저장 안 됨</span><a href="#home" data-role="member">학부모</a><a href="#coach-center" data-role="coach">코치</a><a href="#admin-home" data-role="admin">관리자</a></nav>
 <div class="kp-toast" id="kp-toast" role="status"></div>
 <script>
 {
@@ -46,6 +48,8 @@ ${soon('soon', '준비 중인 화면', ['곧 추가됩니다.'])}
     const k = location.hash.slice(1);
     const key = keys.has(k) ? k : 'home';
     for (const v of views) v.hidden = v.dataset.view !== key;
+    const role = key.startsWith('coach-') && !/^coach-\d/.test(key) ? 'coach' : key.startsWith('admin-') ? 'admin' : 'member';
+    for (const a of document.querySelectorAll('.kp-pill a')) a.classList.toggle('on', a.dataset.role === role);
     window.scrollTo(0, 0);
   };
   // 코치 목록 필터 (지역·연령·경력) — 미리보기에서는 브라우저에서 바로 거른다

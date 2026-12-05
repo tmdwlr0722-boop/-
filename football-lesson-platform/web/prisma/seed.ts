@@ -2,6 +2,8 @@
 import bcrypt from "bcryptjs";
 import { db } from "../src/lib/db";
 import { syncCoachSlots } from "../src/lib/services/slots";
+import { bookWithPass, confirmOrderPaid, markByCoach, startCheckout } from "../src/lib/services/booking";
+import { DAY, HOUR, kstParts, kstToUtc } from "../src/lib/time";
 
 async function main() {
   if (await db.user.count()) {
@@ -66,7 +68,78 @@ async function main() {
       careers: { create: { team: "청주 소재 고교 축구부", level: "HIGH", startYear: 2017, endYear: 2019, proofUrl: "https://example.com/proof" } },
     },
   });
+  await seedHistory();
   console.log("샘플 데이터 생성 완료. 비밀번호: kickup1234");
 }
 
 main().finally(() => db.$disconnect());
+
+/** 화면 확인용 과거 이용 기록: 완료 레슨·피드백·노쇼·출석 체크 대기·환불 신청·문의 */
+async function seedHistory() {
+  const now = new Date();
+  const parent = await db.user.findUniqueOrThrow({ where: { email: "parent@kickup.kr" } });
+  const child = await db.student.findFirstOrThrow({ where: { guardianId: parent.id } });
+  const coach1 = await db.coachProfile.findFirstOrThrow({ where: { user: { email: "coach1@kickup.kr" } } });
+  const coach2 = await db.coachProfile.findFirstOrThrow({ where: { user: { email: "coach2@kickup.kr" } } });
+  const admin = await db.user.findUniqueOrThrow({ where: { email: "admin@kickup.kr" } });
+
+  // n일 전 KST hh:mm 에 과거 슬롯 생성
+  const pastSlot = async (coachId: string, daysAgo: number, hhmm: string, location: string) => {
+    const k = kstParts(new Date(now.getTime() - daysAgo * DAY));
+    const startAt = kstToUtc(k.year, k.month, k.day, hhmm);
+    return db.timeSlot.create({ data: { coachId, startAt, endAt: new Date(startAt.getTime() + HOUR), location } });
+  };
+  const before = (slot: { startAt: Date }) => new Date(slot.startAt.getTime() - 2 * DAY);
+  const after = (slot: { endAt: Date }) => new Date(slot.endAt.getTime() + 10 * 60000);
+
+  // 1) 학부모: 박도현 코치 4회권 — 완료 2회(피드백), 어제 레슨(출석 체크 대기)
+  const pkg = await db.product.findFirstOrThrow({ where: { coachId: coach1.id, sessionsCount: 4 } });
+  const s1 = await pastSlot(coach1.id, 9, "17:00", pkg.location);
+  const s2 = await pastSlot(coach1.id, 5, "17:00", pkg.location);
+  const s3 = await pastSlot(coach1.id, 1, "18:00", pkg.location);
+  const order = await startCheckout({ userId: parent.id, productId: pkg.id, slotId: s1.id, studentId: child.id, agreed: true, utmSource: "instagram", utmCampaign: "launch_reels", now: new Date(s1.startAt.getTime() - 3 * DAY) });
+  await confirmOrderPaid(order.id, { provider: "MOCK", providerKey: `mock_${order.id}`, amount: order.amount }, new Date(s1.startAt.getTime() - 3 * DAY));
+  const pass = await db.pass.findUniqueOrThrow({ where: { orderId: order.id } });
+  const b1 = await db.booking.findFirstOrThrow({ where: { passId: pass.id } });
+  await markByCoach({ coachUserId: coach1.userId, bookingId: b1.id, result: "ATTENDED", feedback: "인사이드 패스 정확도 좋아짐. 왼발 첫 터치는 집에서 벽 패스 10분씩 연습해 오세요.", now: after(s1) });
+  const b2 = await bookWithPass({ userId: parent.id, passId: pass.id, slotId: s2.id, now: before(s2) });
+  await markByCoach({ coachUserId: coach1.userId, bookingId: b2.id, result: "ATTENDED", feedback: "왼발 슈팅 자세 교정. 디딤발 위치가 안정됐어요. 다음엔 원터치 슈팅 들어갑니다.", now: after(s2) });
+  await bookWithPass({ userId: parent.id, passId: pass.id, slotId: s3.id, now: before(s3) });
+
+  // 2) 성인 회원: 이준서 코치 1회권 — 노쇼 / 8회 패키지 — 환불 신청
+  const adult = await db.user.create({ data: { email: "adult@kickup.kr", name: "오성인", phone: "01011112222", roles: "member", passwordHash: parent.passwordHash, utmSource: "instagram" } });
+  const me = await db.student.create({ data: { guardianId: adult.id, name: "오성인", birthYear: 1994, notes: "조기축구 공격수" } });
+  const single = await db.product.findFirstOrThrow({ where: { coachId: coach2.id, sessionsCount: 1 } });
+  const s4 = await pastSlot(coach2.id, 4, "20:00", single.location);
+  const o2 = await startCheckout({ userId: adult.id, productId: single.id, slotId: s4.id, studentId: me.id, agreed: true, utmSource: "instagram", now: before(s4) });
+  await confirmOrderPaid(o2.id, { provider: "MOCK", providerKey: `mock_${o2.id}`, amount: o2.amount }, before(s4));
+  const b4 = await db.booking.findFirstOrThrow({ where: { orderId: o2.id } });
+  await markByCoach({ coachUserId: coach2.userId, bookingId: b4.id, result: "NO_SHOW", now: after(s4) });
+
+  const eight = await db.product.findFirstOrThrow({ where: { coachId: coach2.id, sessionsCount: 8 } });
+  const s5 = await pastSlot(coach2.id, 12, "19:00", eight.location);
+  const o3 = await startCheckout({ userId: adult.id, productId: eight.id, slotId: s5.id, studentId: me.id, agreed: true, now: before(s5) });
+  await confirmOrderPaid(o3.id, { provider: "MOCK", providerKey: `mock_${o3.id}`, amount: o3.amount }, before(s5));
+  const b5 = await db.booking.findFirstOrThrow({ where: { orderId: o3.id } });
+  await markByCoach({ coachUserId: coach2.userId, bookingId: b5.id, result: "ATTENDED", feedback: "슈팅 임팩트 좋습니다.", now: after(s5) });
+  const pass3 = await db.pass.findUniqueOrThrow({ where: { orderId: o3.id } });
+  await db.ticket.create({
+    data: {
+      userId: adult.id, category: "REFUND", title: `[환불 신청] ${eight.title}`, bookingId: pass3.id,
+      messages: { create: { authorId: adult.id, body: "회사 일정으로 당분간 레슨이 어려워 환불 요청드립니다.\n\n— 자동 계산: 일부 사용 — 사용분 + 결제액 10% 공제 / 사용 1회 / 예상 환불액 248,000원" } },
+    },
+  });
+
+  // 3) 문의: 답변 완료 1건
+  await db.ticket.create({
+    data: {
+      userId: parent.id, category: "BOOKING", title: "우천 시 레슨은 어떻게 되나요?", status: "ANSWERED",
+      messages: {
+        create: [
+          { authorId: parent.id, body: "토요일 오전 레슨인데 비 예보가 있어서요. 일정 변경이 가능한지 궁금합니다." },
+          { authorId: admin.id, body: "안녕하세요, 킥업입니다. 호우특보 등 기상 악화 시에는 차감 없이 무료로 일정 변경해 드립니다. 레슨 전날 코치님과 확인 후 안내드릴게요." },
+        ],
+      },
+    },
+  });
+}

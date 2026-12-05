@@ -1,7 +1,7 @@
 import { applyCoachAction } from "@/app/actions/coach";
 import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { Badge, Button, Card, Field, Flash, Input, LinkButton, PageTitle } from "@/components/ui";
+import { Badge, Button, Card, Field, Flash, Input, LinkButton } from "@/components/ui";
 import { CareerFields, CoachProfileFields } from "@/components/coach-profile-fields";
 
 const STATUS: Record<string, [string, "amber" | "green" | "red" | "slate"]> = {

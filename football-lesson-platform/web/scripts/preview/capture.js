@@ -7,7 +7,7 @@ const OUT = process.argv[2];
 (async () => {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ ...devices['iPhone 13'] });
-  const p = await ctx.newPage();
+  let p = await ctx.newPage();
   const pages = []; // {key, path, html, form}
   const css = new Map();
 
@@ -79,6 +79,24 @@ const OUT = process.argv[2];
   for (const [i, id] of passIds.entries()) await go(`/my/passes/${id}`, `pass-${i + 1}`);
   await go('/my/students', 'students');
   await go('/my/inquiries', 'inquiries');
+
+  // 코치·관리자 시점 (학부모 예약 이후라 데이터가 채워진 상태)
+  const asRole = async (email, list) => {
+    const c2 = await browser.newContext({ ...devices['iPhone 13'] });
+    const q = await c2.newPage();
+    await q.goto(B + '/login');
+    await q.fill('input[name=email]', email);
+    await q.fill('input[name=password]', 'kickup1234');
+    await q.click('button:has-text("로그인")');
+    await q.waitForURL((u) => !u.pathname.startsWith('/login'));
+    const prev = p;
+    p = q;
+    for (const [path, key] of list) await go(path, key);
+    p = prev;
+    await c2.close();
+  };
+  await asRole('coach1@kickup.kr', [['/coach', 'coach-center'], ['/coach/schedule', 'coach-schedule'], ['/coach/products', 'coach-products'], ['/coach/settlements', 'coach-settlements'], ['/coach/profile', 'coach-profile']]);
+  await asRole('admin@kickup.kr', [['/admin', 'admin-home'], ['/admin/coaches', 'admin-coaches'], ['/admin/bookings', 'admin-bookings'], ['/admin/bookings?f=consumed', 'admin-bookings-consumed'], ['/admin/refunds', 'admin-refunds'], ['/admin/settlements', 'admin-settlements'], ['/admin/tickets', 'admin-tickets'], ['/admin/settings', 'admin-config']]);
   await browser.close();
 
   // 경로 → 화면 이름
@@ -94,8 +112,12 @@ const OUT = process.argv[2];
     if (s === '/my/students') return 'students';
     if (s === '/my/inquiries') return 'inquiries';
     if (['/login', '/signup', '/become-coach', '/refund-policy', '/terms'].includes(s)) return s.slice(1);
-    if (s === '/coach' || s.startsWith('/coach/')) return 'coach-center';
-    if (s === '/admin' || s.startsWith('/admin/')) return 'admin-soon';
+    if (s === '/coach') return 'coach-center';
+    if (['/coach/schedule', '/coach/products', '/coach/settlements', '/coach/profile'].includes(s)) return 'coach-' + parts[1];
+    if (s === '/admin') return 'admin-home';
+    if (s === '/admin/bookings' && path.includes('f=consumed')) return 'admin-bookings-consumed';
+    if (s === '/admin/settings') return 'admin-config';
+    if (['/admin/coaches', '/admin/bookings', '/admin/refunds', '/admin/settlements', '/admin/tickets'].includes(s)) return 'admin-' + parts[1];
     return 'soon';
   };
 
