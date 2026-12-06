@@ -42,6 +42,9 @@
   --page-bg: #f1f2ed;
 }
 
+/* 한글 제목은 어절 단위로 줄바꿈 */
+h1, h2, h3 { word-break: keep-all; }
+
 body {
   @apply text-ink antialiased;
   background: var(--page-bg);

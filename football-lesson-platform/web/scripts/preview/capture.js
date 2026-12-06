@@ -1,12 +1,18 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
 // 실행 중인 킥업(포트 3200)을 돌아다니며 화면을 수집해, 해시로 이동하는 단일 미리보기 HTML을 만든다.
 const { chromium, devices } = require('playwright');
 const fs = require('fs');
 const B = 'http://localhost:3200';
 const OUT = process.argv[2];
+const V = process.argv[3] === 'B' ? 'B' : 'A'; // 디자인 안
+const P = V === 'B' ? 'b-' : ''; // B안 화면 키 접두사
+// ?ab= 강제 지정과 같은 쿠키 (집계 제외)
+const forceAb = (c) => c.addCookies([{ name: 'ku_ab', value: V, url: B }, { name: 'ku_abf', value: '1', url: B }]);
 
 (async () => {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ ...devices['iPhone 13'] });
+  await forceAb(ctx);
   let p = await ctx.newPage();
   const pages = []; // {key, path, html, form}
   const css = new Map();
@@ -24,7 +30,7 @@ const OUT = process.argv[2];
     });
     for (const h of data.sheets) if (!css.has(h)) css.set(h, await (await p.request.get(h)).text());
     data.styles.forEach((s, i) => css.set(`inline-${key}-${i}`, s));
-    pages.push({ key, path: new URL(p.url()).pathname, html: data.html, bodyClass: data.bodyClass, form });
+    pages.push({ key: P + key, path: new URL(p.url()).pathname, html: data.html, bodyClass: data.bodyClass, form: form && P + form });
     console.log('captured', key, p.url());
   }
   const go = async (path, key, form) => { await p.goto(B + path); await grab(key, form); };
@@ -83,6 +89,7 @@ const OUT = process.argv[2];
   // 코치·관리자 시점 (학부모 예약 이후라 데이터가 채워진 상태)
   const asRole = async (email, list) => {
     const c2 = await browser.newContext({ ...devices['iPhone 13'] });
+    await forceAb(c2);
     const q = await c2.newPage();
     await q.goto(B + '/login');
     await q.fill('input[name=email]', email);
@@ -100,7 +107,8 @@ const OUT = process.argv[2];
   await browser.close();
 
   // 경로 → 화면 이름
-  const map = (path) => {
+  const map = (path) => { const k = mapKey(path); return k === 'soon' ? k : P + k; };
+  const mapKey = (path) => {
     const s = path.split('?')[0].split('#')[0];
     const parts = s.split('/').filter(Boolean);
     if (s === '/') return 'home';
@@ -126,14 +134,13 @@ const OUT = process.argv[2];
     let h = pg.html
       .replace(/href="(\/[^"]*)"/g, (_, path) => `href="#${map(path.replace(/&amp;/g, '&'))}"`)
       .replace(/<form([^>]*)>/g, (_, attrs) => {
-        const isLogout = /로그아웃/.test(''); // placeholder
         return `<form${attrs.replace(/\saction="[^"]*"/g, '').replace(/\smethod="[^"]*"/g, '').replace(/\senctype="[^"]*"/g, '')} data-next="${pg.form ?? ''}">`;
       });
     sections += `<section data-view="${pg.key}" hidden>${h}</section>\n`;
   }
   const allCss = [...css.values()].join('\n');
-  fs.writeFileSync(OUT + '/sections.html', sections);
-  fs.writeFileSync(OUT + '/app.css', allCss);
-  fs.writeFileSync(OUT + '/meta.json', JSON.stringify({ bodyClass: pages[0].bodyClass, keys: pages.map((x) => x.key) }));
+  fs.writeFileSync(OUT + `/sections-${V}.html`, sections);
+  fs.writeFileSync(OUT + `/app-${V}.css`, allCss);
+  fs.writeFileSync(OUT + `/meta-${V}.json`, JSON.stringify({ bodyClass: pages[0].bodyClass, keys: pages.map((x) => x.key) }));
   console.log('pages', pages.length, 'css bytes', allCss.length, 'html bytes', sections.length);
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -26,13 +26,14 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
       <div className="space-y-10">
         {denied}
         <section className="pitch-lines relative -mx-4 overflow-hidden bg-ink px-6 py-12 text-white sm:mx-0 sm:rounded-3xl sm:px-10 sm:py-14">
-          <div className="absolute -right-10 top-0 h-full w-40 -skew-x-12 bg-volt/90" aria-hidden="true" />
+          <div className="absolute -right-10 top-0 hidden h-full w-40 -skew-x-12 bg-volt/90 sm:block" aria-hidden="true" />
+          <div className="absolute inset-x-0 top-0 h-1.5 bg-volt sm:hidden" aria-hidden="true" />
           <div className="relative max-w-xl">
             <p className="font-display text-sm font-semibold uppercase tracking-[0.25em] text-volt">Cheongju · 1:1 Football Lesson</p>
-            <h1 className="mt-3 text-4xl font-extrabold leading-[1.1] sm:text-5xl">
+            <h1 className="mt-3 break-keep text-[34px] font-extrabold leading-[1.15] sm:text-5xl">
               검증된 선수 출신에게,<br /><span className="text-volt">제대로.</span>
             </h1>
-            <p className="mt-4 text-white/70">프로·대학 무대를 직접 뛴 코치만 엄선했습니다. 예약·결제·일정·리포트까지, 레슨 외의 모든 건 킥업이 맡습니다.</p>
+            <p className="mt-4 break-keep text-white/70">프로·대학 무대를 직접 뛴 코치만 엄선했습니다. 예약·결제·일정·리포트까지, 레슨 외의 모든 건 킥업이 맡습니다.</p>
             <div className="mt-7 flex flex-wrap gap-2">
               <Link href="/coaches" className="rounded-lg bg-volt px-5 py-3 font-bold text-ink hover:brightness-95">코치 라인업 보기 →</Link>
               <Link href="/become-coach" className="rounded-lg px-5 py-3 font-semibold text-white ring-1 ring-white/30 hover:bg-white/10">선수 출신 코치 지원</Link>
