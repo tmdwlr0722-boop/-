@@ -1,7 +1,7 @@
 "use server";
 import { trackAb } from "@/lib/ab";
 import bcrypt from "bcryptjs";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { createSession, destroySession } from "@/lib/auth";
@@ -34,13 +34,35 @@ export async function signupAction(fd: FormData) {
   });
 }
 
+/** 로그인 무작위 대입 방지: 15분 동안 같은 이메일 5회, 같은 IP 20회 실패 시 차단 */
+const LOGIN_WINDOW_MIN = 15;
+const MAX_FAIL_PER_EMAIL = 5;
+const MAX_FAIL_PER_IP = 20;
+async function clientIp() {
+  const h = await headers();
+  return h.get("x-forwarded-for")?.split(",")[0].trim() || h.get("x-real-ip") || "unknown";
+}
+
 export async function loginAction(fd: FormData) {
   const next = safeNext(fd.get("next"));
   await attempt(`/login?next=${encodeURIComponent(next)}`, async () => {
     const email = str(fd, "email", { label: "이메일" }).toLowerCase();
     const password = str(fd, "password", { label: "비밀번호" });
+    const ip = await clientIp();
+    const since = new Date(Date.now() - LOGIN_WINDOW_MIN * 60000);
+    const [byEmail, byIp] = await Promise.all([
+      db.loginAttempt.count({ where: { email, createdAt: { gte: since } } }),
+      db.loginAttempt.count({ where: { ip, createdAt: { gte: since } } }),
+    ]);
+    if (byEmail >= MAX_FAIL_PER_EMAIL || byIp >= MAX_FAIL_PER_IP) {
+      throw new UserError(`로그인 실패가 많아 잠시 막았습니다. ${LOGIN_WINDOW_MIN}분 뒤 다시 시도해 주세요.`);
+    }
     const user = await db.user.findUnique({ where: { email } });
-    if (!user || !(await bcrypt.compare(password, user.passwordHash))) throw new UserError("이메일 또는 비밀번호가 올바르지 않습니다.");
+    if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
+      await db.loginAttempt.create({ data: { email, ip } });
+      throw new UserError("이메일 또는 비밀번호가 올바르지 않습니다.");
+    }
+    await db.loginAttempt.deleteMany({ where: { email } });
     await createSession(user.id);
     return { to: next };
   });

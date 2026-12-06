@@ -314,6 +314,17 @@ model AuditLog {
 }
 
 /// A/B 테스트 이벤트 (방문자당 이벤트별 1회)
+/// 로그인 실패 기록 — 비밀번호 무작위 대입 방지
+model LoginAttempt {
+  id        String   @id @default(cuid())
+  email     String
+  ip        String
+  createdAt DateTime @default(now())
+
+  @@index([email, createdAt])
+  @@index([ip, createdAt])
+}
+
 model AbEvent {
   id        String   @id @default(cuid())
   visitorId String

@@ -38,8 +38,13 @@ export type CurrentUser = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>
  * 관리자는 환경변수 ADMIN_EMAILS(쉼표 구분)에 등록된 이메일만 가능하다.
  * DB 의 roles 값으로는 관리자가 될 수 없다 (가입·조작으로 권한 상승 불가).
  */
+/** 데모용 관리자 계정 — 비밀번호가 공개돼 있으므로 운영(production)에서는 관리자로 인정하지 않는다 */
+const DEMO_ADMIN = "admin@kickup.kr";
 export const adminEmails = () =>
-  (process.env.ADMIN_EMAILS ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
+  (process.env.ADMIN_EMAILS ?? "")
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter((e) => e && !(process.env.NODE_ENV === "production" && e === DEMO_ADMIN));
 
 export const getCurrentUser = cache(async () => {
   const token = (await cookies()).get(COOKIE)?.value;

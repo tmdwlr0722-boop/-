@@ -6,6 +6,12 @@ import { bookWithPass, confirmOrderPaid, markByCoach, startCheckout } from "../s
 import { DAY, HOUR, kstParts, kstToUtc } from "../src/lib/time";
 
 async function main() {
+  // 운영(PostgreSQL 또는 production)에서는 데모 계정(공개 비밀번호)을 절대 만들지 않는다
+  const isProd = process.env.NODE_ENV === "production" || /^postgres/.test(process.env.DATABASE_URL ?? "");
+  if (isProd && process.env.SEED_DEMO !== "1") {
+    console.log("운영 환경이라 데모 데이터를 만들지 않습니다. (필요하면 SEED_DEMO=1)");
+    return;
+  }
   if (await db.user.count()) {
     console.log("이미 데이터가 있어 건너뜁니다.");
     return;
