@@ -1,6 +1,14 @@
 const fs = require('fs');
 const D = process.argv[2];
-const sections = fs.readFileSync(D + '/sections.html', 'utf8');
+const PUBLIC = process.argv[3] === '--public';
+const OUTFILE = PUBLIC ? '/index-public.html' : '/index.html';
+const isOps = (k) => /^(coach-(center|schedule|products|settlements|profile)|admin-)/.test(k);
+let sections = fs.readFileSync(D + '/sections.html', 'utf8');
+if (PUBLIC) {
+  sections = sections.split('\n').filter((l) => { const m = l.match(/^<section data-view="([^"]+)"/); return !m || !isOps(m[1]); }).join('\n');
+  // 공유용에서는 코치센터·관리자 링크를 '준비 중'으로
+  sections = sections.replace(/href="#(coach-center|coach-schedule|coach-products|coach-settlements|coach-profile|admin-[a-z-]+)"/g, 'href="#soon"');
+}
 const css = fs.readFileSync(D + '/app.css', 'utf8').replace(/@font-face\s*\{[^}]*__nextjs_font[^}]*\}/g, '');
 const meta = JSON.parse(fs.readFileSync(D + '/meta.json', 'utf8'));
 
@@ -35,7 +43,7 @@ body{padding-bottom:64px}
 <body class="${meta.bodyClass}">
 ${sections}
 ${soon('soon', '준비 중인 화면', ['곧 추가됩니다.'])}
-<nav class="kp-pill" aria-label="보기 전환"><span>미리보기 · 저장 안 됨</span><a href="#home" data-role="member">학부모</a><a href="#coach-center" data-role="coach">코치</a><a href="#admin-home" data-role="admin">관리자</a></nav>
+${PUBLIC ? '<div class="kp-pill"><span style="margin:4px 10px 4px 0">킥업 미리보기 · 입력 내용은 저장되지 않아요</span></div>' : '<nav class="kp-pill" aria-label="보기 전환"><span>미리보기 · 저장 안 됨</span><a href="#home" data-role="member">학부모</a><a href="#coach-center" data-role="coach">코치</a><a href="#admin-home" data-role="admin">관리자</a></nav>'}
 <div class="kp-toast" id="kp-toast" role="status"></div>
 <script>
 {
@@ -112,5 +120,5 @@ ${soon('soon', '준비 중인 화면', ['곧 추가됩니다.'])}
 </script>
 </body>
 </html>`;
-fs.writeFileSync(D + '/index.html', html);
+fs.writeFileSync(D + OUTFILE, html);
 console.log('index.html', html.length);
