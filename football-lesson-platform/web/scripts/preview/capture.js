@@ -129,17 +129,18 @@ const forceAb = (c) => c.addCookies([{ name: 'ku_ab', value: V, url: B }, { name
     return 'soon';
   };
 
-  let sections = '';
+  const views = []; // 화면 단위로 저장 (HTML 안의 줄바꿈과 무관하게 화면을 통째로 다루기 위해)
   for (const pg of pages) {
     let h = pg.html
       .replace(/href="(\/[^"]*)"/g, (_, path) => `href="#${map(path.replace(/&amp;/g, '&'))}"`)
       .replace(/<form([^>]*)>/g, (_, attrs) => {
         return `<form${attrs.replace(/\saction="[^"]*"/g, '').replace(/\smethod="[^"]*"/g, '').replace(/\senctype="[^"]*"/g, '')} data-next="${pg.form ?? ''}">`;
       });
-    sections += `<section data-view="${pg.key}" hidden>${h}</section>\n`;
+    views.push({ key: pg.key, html: `<section data-view="${pg.key}" hidden>${h}</section>` });
   }
   const allCss = [...css.values()].join('\n');
-  fs.writeFileSync(OUT + `/sections-${V}.html`, sections);
+  fs.writeFileSync(OUT + `/sections-${V}.json`, JSON.stringify(views));
+  const sections = views.map((x) => x.html).join('\n');
   fs.writeFileSync(OUT + `/app-${V}.css`, allCss);
   fs.writeFileSync(OUT + `/meta-${V}.json`, JSON.stringify({ bodyClass: pages[0].bodyClass, keys: pages.map((x) => x.key) }));
   console.log('pages', pages.length, 'css bytes', allCss.length, 'html bytes', sections.length);

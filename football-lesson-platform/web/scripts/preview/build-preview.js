@@ -6,10 +6,12 @@ const D = process.argv[2];
 const PUBLIC = process.argv[3] === '--public';
 const OUTFILE = PUBLIC ? '/index-public.html' : '/index.html';
 const isOps = (k) => /^(b-)?(coach-(center|schedule|products|settlements|profile)|admin-)/.test(k);
-const VARIANTS = ['A', 'B'].filter((v) => fs.existsSync(`${D}/sections-${v}.html`));
-let sections = VARIANTS.map((v) => `<div class="kp-v" data-variant="${v}">\n${fs.readFileSync(`${D}/sections-${v}.html`, 'utf8')}</div>`).join('\n');
+const VARIANTS = ['A', 'B'].filter((v) => fs.existsSync(`${D}/sections-${v}.json`));
+// 화면(section) 단위로 고른다. 예전엔 줄 단위로 걸러서, 여러 줄짜리 화면(코치 소개 입력칸 등)의
+// 첫 줄만 빠지고 나머지 내용이 화면 밖으로 새어 나와 모든 페이지 아래에 붙는 버그가 있었다.
+const views = (v) => JSON.parse(fs.readFileSync(`${D}/sections-${v}.json`, 'utf8')).filter((x) => !PUBLIC || !isOps(x.key));
+let sections = VARIANTS.map((v) => `<div class="kp-v" data-variant="${v}">\n${views(v).map((x) => x.html).join('\n')}\n</div>`).join('\n');
 if (PUBLIC) {
-  sections = sections.split('\n').filter((l) => { const m = l.match(/^<section data-view="([^"]+)"/); return !m || !isOps(m[1]); }).join('\n');
   // 공유용에서는 코치센터·관리자 링크를 '준비 중'으로
   sections = sections.replace(/href="#(?:b-)?(coach-center|coach-schedule|coach-products|coach-settlements|coach-profile|admin-[a-z-]+)"/g, 'href="#soon"');
 }
