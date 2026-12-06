@@ -160,6 +160,7 @@ model Order {
   policyAgreedAt DateTime?
   utmSource      String?
   utmCampaign    String?
+  abVariant      String? // A/B 테스트 디자인 안 (A | B)
   createdAt      DateTime  @default(now())
   paidAt         DateTime?
 
@@ -310,4 +311,17 @@ model AuditLog {
   target    String
   detail    String?
   createdAt DateTime @default(now())
+}
+
+/// A/B 테스트 이벤트 (방문자당 이벤트별 1회)
+model AbEvent {
+  id        String   @id @default(cuid())
+  visitorId String
+  variant   String // A | B
+  event     String // EXPOSURE | VIEW_COACH | SIGNUP | START_CHECKOUT | PAID
+  userId    String?
+  createdAt DateTime @default(now())
+
+  @@unique([visitorId, event])
+  @@index([variant, event])
 }

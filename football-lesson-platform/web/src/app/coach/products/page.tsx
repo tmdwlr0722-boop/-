@@ -16,7 +16,7 @@ export default async function Products({ searchParams }: { searchParams: Promise
   return (
     <div>
       <PageTitle sub={`가격은 코치님이 정합니다. 수수료 ${Math.round(rate * 1000) / 10}%를 뺀 금액이 정산됩니다.`}>코치센터</PageTitle>
-      <CoachTabs current="/coach/products" />
+      <CoachTabs current="/coach/products" status={coach.status} />
       <Flash sp={sp} />
       <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
         <div className="space-y-2">

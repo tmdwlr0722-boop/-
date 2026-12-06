@@ -13,7 +13,7 @@ export default async function CoachProfilePage({ searchParams }: { searchParams:
   return (
     <div>
       <PageTitle>코치센터</PageTitle>
-      <CoachTabs current="/coach/profile" />
+      <CoachTabs current="/coach/profile" status={coach.status} />
       <Flash sp={sp} />
       <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
         <Card>

@@ -34,7 +34,7 @@ export default async function CoachHome({ searchParams }: { searchParams: Promis
   return (
     <div>
       <PageTitle sub={`${u.name} 코치님, 레슨만 하세요. 나머지는 킥업이 챙깁니다.`}>코치센터</PageTitle>
-      <CoachTabs current="/coach" />
+      <CoachTabs current="/coach" status={coach.status} />
       <Flash sp={sp} />
 
       <div className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-4">

@@ -13,7 +13,7 @@ async function main() {
   const passwordHash = await bcrypt.hash("kickup1234", 10);
   const user = (email: string, name: string, roles: string) => db.user.create({ data: { email, name, phone: "01000000000", roles, passwordHash } });
 
-  await user("admin@kickup.kr", "운영자", "member,admin");
+  await user("admin@kickup.kr", "운영자", "member"); // 관리자 권한은 .env 의 ADMIN_EMAILS 로 부여
   const member = await user("parent@kickup.kr", "김학부모", "member");
   await db.student.create({ data: { guardianId: member.id, name: "김민준", birthYear: 2015, notes: "초3, 클럽 윙어. 왼발 슈팅 보완 희망" } });
 

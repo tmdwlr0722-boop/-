@@ -1,15 +1,66 @@
+@import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
+@import "@fontsource/barlow-condensed/600.css";
+@import "@fontsource/barlow-condensed/800.css";
+@import "@fontsource/barlow-condensed/800-italic.css";
 @import "tailwindcss";
 
-@theme {
-  --color-brand-50: #effef4;
-  --color-brand-100: #d9fbe6;
-  --color-brand-500: #16b35a;
-  --color-brand-600: #0e9447;
-  --color-brand-700: #0f743b;
-  --color-ink: #0f172a;
-  --font-sans: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+/*
+ * 디자인 토큰 — A/B 테스트용 두 가지 안
+ * A안(기존): 밝은 초록, 둥근 카드
+ * B안(신규 "KICKUP PRO"): 잉크 블랙 + 볼트(형광 라임), 각진 카드, 컨덴스드 숫자 — 스포츠·전문성
+ * <html data-variant="A|B"> 로 전환된다.
+ */
+@theme inline {
+  --color-brand-50: var(--b-50);
+  --color-brand-100: var(--b-100);
+  --color-brand-500: var(--b-500);
+  --color-brand-600: var(--b-600);
+  --color-brand-700: var(--b-700);
+  --color-volt: #d4ff3a;
+  --color-turf: #0f5132;
+  --color-ink: #0b1220;
+  --font-sans: "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --font-display: "Barlow Condensed", "Pretendard Variable", Pretendard, system-ui, sans-serif;
+}
+
+:root,
+[data-variant="A"] {
+  --b-50: #effef4;
+  --b-100: #d9fbe6;
+  --b-500: #16b35a;
+  --b-600: #0e9447;
+  --b-700: #0f743b;
+  --page-bg: #f8fafc;
+}
+
+[data-variant="B"] {
+  --b-50: #f7ffe0;
+  --b-100: #ecffad;
+  --b-500: #9fd600;
+  --b-600: #0b1220;
+  --b-700: #000000;
+  --page-bg: #f1f2ed;
 }
 
 body {
-  @apply bg-slate-50 text-ink antialiased;
+  @apply text-ink antialiased;
+  background: var(--page-bg);
+}
+
+/* ---------- B안 공통 조정 ---------- */
+[data-variant="B"] .rounded-2xl { border-radius: 10px; }
+[data-variant="B"] .rounded-3xl { border-radius: 14px; }
+[data-variant="B"] .rounded-xl { border-radius: 8px; }
+[data-variant="B"] h1,
+[data-variant="B"] h2 { letter-spacing: -0.02em; font-weight: 800; }
+/* 숫자(가격·지표)는 스코어보드 느낌의 컨덴스드 서체 */
+[data-variant="B"] .font-black { font-family: var(--font-display); font-weight: 800; letter-spacing: 0.01em; }
+[data-variant="B"] .shadow-sm { box-shadow: 0 1px 0 rgba(11, 18, 32, 0.06); }
+
+/* 경기장 라인 패턴 (B안 히어로·헤더 배경) */
+.pitch-lines {
+  background-image:
+    radial-gradient(circle at 78% 50%, transparent 0 88px, rgba(212, 255, 58, 0.16) 89px 91px, transparent 92px),
+    linear-gradient(90deg, transparent calc(78% - 1px), rgba(212, 255, 58, 0.16) calc(78% - 1px) calc(78% + 1px), transparent calc(78% + 1px)),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.025) 0 64px, rgba(255, 255, 255, 0) 64px 128px);
 }

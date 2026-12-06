@@ -1,4 +1,5 @@
 "use server";
+import { trackAb } from "@/lib/ab";
 import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -28,6 +29,7 @@ export async function signupAction(fd: FormData) {
     });
     // 성인 수강생은 본인을 수강자로 바로 등록할 수 있도록 안내 (자녀는 마이페이지에서 추가)
     await createSession(user.id);
+    await trackAb("SIGNUP", user.id);
     return { to: next === "/" ? "/my/students?welcome=1" : next };
   });
 }

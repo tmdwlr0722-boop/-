@@ -10,7 +10,8 @@ async function myCoach(next: string, approvedOnly = true) {
   const u = await requireUser(undefined, next);
   const c = await db.coachProfile.findUnique({ where: { userId: u.id } });
   if (!c) throw new UserError("코치 프로필이 없습니다.");
-  if (approvedOnly && c.status !== "APPROVED") throw new UserError("승인된 코치만 이용할 수 있습니다.");
+  // 승인 전(PENDING)에도 일정·상품을 미리 준비할 수 있다. 공개·예약은 승인 후에만 된다.
+  if (approvedOnly && !["APPROVED", "PENDING"].includes(c.status)) throw new UserError("활동이 중지되었거나 반려된 코치 계정입니다. 고객센터로 문의해 주세요.");
   return { u, c };
 }
 

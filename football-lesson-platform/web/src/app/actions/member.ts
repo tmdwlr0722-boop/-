@@ -1,4 +1,5 @@
 "use server";
+import { getAb, trackAb } from "@/lib/ab";
 import { cookies } from "next/headers";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
@@ -28,6 +29,11 @@ export async function addStudentAction(fd: FormData) {
   });
 }
 
+async function abVariantForOrder() {
+  const ab = await getAb();
+  return ab.forced || !ab.visitorId ? null : ab.variant; // 강제 지정(?ab=) 방문은 실험 집계에서 제외
+}
+
 export async function startCheckoutAction(fd: FormData) {
   const productId = str(fd, "productId");
   const u = await requireUser(undefined, `/book/${productId}`);
@@ -39,8 +45,9 @@ export async function startCheckoutAction(fd: FormData) {
       utm = JSON.parse((await cookies()).get("ku_utm")?.value ?? "{}");
     } catch {}
     const order = await startCheckout({
-      userId: u.id, productId, slotId, studentId, agreed: fd.get("agree") === "on", utmSource: utm.s, utmCampaign: utm.c,
+      userId: u.id, productId, slotId, studentId, agreed: fd.get("agree") === "on", utmSource: utm.s, utmCampaign: utm.c, abVariant: await abVariantForOrder(),
     });
+    await trackAb("START_CHECKOUT", u.id);
     return { to: `/checkout/${order.id}` };
   });
 }
@@ -54,6 +61,7 @@ export async function mockPayAction(fd: FormData) {
     const order = await db.order.findFirst({ where: { id: orderId, userId: u.id } });
     if (!order) throw new UserError("주문을 찾을 수 없습니다.");
     await confirmOrderPaid(order.id, { provider: "MOCK", providerKey: `mock_${order.id}`, amount: order.amount });
+    await trackAb("PAID", u.id);
     return { to: `/checkout/done?order=${order.id}` };
   });
 }

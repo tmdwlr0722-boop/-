@@ -16,7 +16,7 @@ export default async function AdminTickets({ searchParams }: { searchParams: Pro
   const showClosed = sp.closed === "1";
   const tickets = await db.ticket.findMany({
     where: showClosed ? {} : { status: { not: "CLOSED" } },
-    include: { user: { select: { name: true, phone: true, roles: true } }, messages: { include: { author: { select: { name: true, roles: true } } }, orderBy: { createdAt: "asc" } } },
+    include: { user: { select: { name: true, phone: true, roles: true } }, messages: { include: { author: { select: { name: true, email: true } } }, orderBy: { createdAt: "asc" } } },
     orderBy: [{ status: "desc" }, { createdAt: "asc" }],
     take: 100,
   });

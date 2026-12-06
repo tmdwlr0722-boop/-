@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { tossConfirm } from "@/lib/payments";
 import { confirmOrderPaid } from "@/lib/services/booking";
+import { trackAb } from "@/lib/ab";
 
 /** 토스 결제창 성공 → 서버에서 금액 검증 후 승인 */
 export async function GET(req: NextRequest) {
@@ -18,6 +19,7 @@ export async function GET(req: NextRequest) {
   try {
     const result = await tossConfirm(paymentKey, orderId, amount);
     await confirmOrderPaid(order.id, result);
+    await trackAb("PAID", u?.id);
   } catch (e) {
     console.error(e);
     return back(e instanceof Error ? e.message : "결제 승인에 실패했습니다.");

@@ -22,7 +22,7 @@ export default async function CoachSettlements() {
   return (
     <div>
       <PageTitle sub="레슨 종료 48시간 후(이의제기 기간) 정산 대상이 되고, 매주 정산됩니다.">코치센터</PageTitle>
-      <CoachTabs current="/coach/settlements" />
+      <CoachTabs current="/coach/settlements" status={coach.status} />
       <Card className="mb-5 flex items-center justify-between">
         <div>
           <div className="text-sm text-slate-500">정산 대기 (수수료 차감, 세전)</div>

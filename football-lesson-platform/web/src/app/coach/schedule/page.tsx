@@ -19,7 +19,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
   return (
     <div>
       <PageTitle sub="반복 가능 시간을 등록하면 앞으로 4주 예약 시간이 자동으로 열립니다.">코치센터</PageTitle>
-      <CoachTabs current="/coach/schedule" />
+      <CoachTabs current="/coach/schedule" status={coach.status} />
       <Flash sp={sp} />
       <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
         <div className="space-y-4">

@@ -34,17 +34,35 @@ export async function destroySession() {
 export type Role = "member" | "coach" | "admin";
 export type CurrentUser = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>;
 
+/**
+ * 관리자는 환경변수 ADMIN_EMAILS(쉼표 구분)에 등록된 이메일만 가능하다.
+ * DB 의 roles 값으로는 관리자가 될 수 없다 (가입·조작으로 권한 상승 불가).
+ */
+export const adminEmails = () =>
+  (process.env.ADMIN_EMAILS ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
+
 export const getCurrentUser = cache(async () => {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
-  const s = await db.session.findUnique({ where: { id: hash(token) }, include: { user: true } });
+  const s = await db.session.findUnique({
+    where: { id: hash(token) },
+    include: { user: { include: { coachProfile: { select: { id: true, status: true } } } } },
+  });
   if (!s || s.expiresAt < new Date()) return null;
-  const { passwordHash: _omit, ...user } = s.user;
+  const { passwordHash: _omit, coachProfile, ...user } = s.user;
   void _omit;
-  return { ...user, roleList: user.roles.split(",") as Role[] };
+  const roleList: Role[] = ["member"];
+  if (coachProfile?.status === "APPROVED") roleList.push("coach");
+  if (adminEmails().includes(user.email.toLowerCase())) roleList.push("admin");
+  return {
+    ...user,
+    roleList,
+    /** 코치 지원서를 낸 사람(승인 전 포함)은 본인 코치센터를 볼 수 있다 */
+    coachStatus: coachProfile?.status ?? null,
+  };
 });
 
-export const hasRole = (u: { roles: string } | null, r: Role) => !!u && u.roles.split(",").includes(r);
+export const hasRole = (u: { roleList: Role[] } | null, r: Role) => !!u && u.roleList.includes(r);
 
 /** 로그인(및 역할) 필수. 서버 액션·페이지 모두에서 호출 */
 export async function requireUser(role?: Role, next = "/") {

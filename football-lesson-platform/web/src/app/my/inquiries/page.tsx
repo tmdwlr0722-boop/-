@@ -14,7 +14,7 @@ export default async function Inquiries({ searchParams }: { searchParams: Promis
   const u = await requireUser(undefined, "/my/inquiries");
   const tickets = await db.ticket.findMany({
     where: { userId: u.id },
-    include: { messages: { include: { author: { select: { name: true, roles: true } } }, orderBy: { createdAt: "asc" } } },
+    include: { messages: { include: { author: { select: { name: true, email: true } } }, orderBy: { createdAt: "asc" } } },
     orderBy: { createdAt: "desc" },
   });
   return (

@@ -7,6 +7,7 @@ export const AdminTabs = ({ current }: { current: string }) => (
     { href: "/admin/refunds", label: "환불" },
     { href: "/admin/settlements", label: "정산" },
     { href: "/admin/tickets", label: "CS" },
+    { href: "/admin/experiments", label: "A/B" },
     { href: "/admin/settings", label: "설정" },
   ]} />
 );

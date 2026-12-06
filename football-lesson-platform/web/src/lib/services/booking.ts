@@ -51,6 +51,7 @@ export async function startCheckout(p: {
   agreed: boolean;
   utmSource?: string | null;
   utmCampaign?: string | null;
+  abVariant?: string | null;
   now?: Date;
 }) {
   const now = p.now ?? new Date();
@@ -81,6 +82,7 @@ export async function startCheckout(p: {
         policyAgreedAt: now,
         utmSource: p.utmSource ?? null,
         utmCampaign: p.utmCampaign ?? null,
+        abVariant: p.abVariant ?? null,
       },
     });
     await tx.booking.create({
